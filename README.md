@@ -1,31 +1,27 @@
-# Robot Task Manager
+# Arduino Sensor Monitor
 
-A small full-stack app for queuing and tracking robot tasks: a REST API in Python, SQLite storage and a browser dashboard. No third-party packages.
+An ultrasonic obstacle monitor: an Arduino sketch sends distance readings, and a Python program filters them and reports `OK`, `WARN`, `STOP` or `FAULT`.
 
-## Run
+## Try it without hardware
 
 ```bash
-python3 app.py          # then open http://127.0.0.1:8000
-python3 -m unittest -v  # run tests
+python3 monitor.py --simulate
+python3 -m unittest -v
 ```
 
-## API
+## With hardware
 
-| Method | Path | Body |
-|---|---|---|
-| GET | `/api/tasks` | |
-| GET | `/api/tasks/{id}` | |
-| POST | `/api/tasks` | `{"robot": "AMR-01", "action": "Move pallet", "priority": 2}` |
-| PATCH | `/api/tasks/{id}` | `{"status": "running"}` |
-| DELETE | `/api/tasks/{id}` | |
+Wiring (HC-SR04 to Arduino Uno): VCC → 5V, GND → GND, TRIG → D9, ECHO → D10.
 
-Status flow: `queued → running → done`. A queued or running task can become `failed`, and a failed task can be queued again.
+Upload `sensor_node/sensor_node.ino`, close the Serial Monitor, then on Linux:
 
-## Design choices
+```bash
+stty -F /dev/ttyACM0 9600 raw
+python3 monitor.py < /dev/ttyACM0
+```
 
-- Status changes are validated on the server, so a client cannot skip steps.
-- SQL queries are parameterised; the UI renders text safely.
+The port name may differ.
 
-## Limitations and next steps
+## Notes
 
-Local learning project with no authentication. Next: user login, Docker, and a framework such as FastAPI.
+The sketch has not yet been verified on physical hardware. This is a learning project, not a certified safety system.
