@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Task Manager</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+  input, select, button { padding: .5rem; margin: 0 .25rem .5rem 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #ddd; }
+  #error { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>Robot Task Manager</h1>
+<form id="form">
+  <input name="robot" placeholder="Robot (e.g. AMR-01)" required>
+  <input name="action" placeholder="Task (e.g. Move pallet)" required>
+  <select name="priority">
+    <option value="1">P1</option><option value="2">P2</option>
+    <option value="3" selected>P3</option><option value="4">P4</option><option value="5">P5</option>
+  </select>
+  <button>Add task</button>
+</form>
+<p id="error"></p>
+<table>
+  <thead><tr><th>Priority</th><th>Robot</th><th>Task</th><th>Status</th><th>Actions</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<script>
+const next = { queued: ["running", "failed"], running: ["done", "failed"], done: [], failed: ["queued"] };
+
+async function api(path, method = "GET", body) {
+  const res = await fetch(path, {
+    method, headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json();
+  document.getElementById("error").textContent = res.ok ? "" : data.error;
+  return data;
+}
+
+function button(label, onClick) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.onclick = async () => { await onClick(); load(); };
+  return b;
+}
+
+async function load() {
+  const rows = document.getElementById("rows");
+  const tasks = await api("/api/tasks");
+  rows.replaceChildren(...tasks.map(t => {
+    const tr = document.createElement("tr");
+    for (const value of ["P" + t.priority, t.robot, t.action, t.status]) {
+      tr.insertCell().textContent = value;  // textContent prevents script injection
+    }
+    const cell = tr.insertCell();
+    next[t.status].forEach(s => cell.append(button(s, () => api(`/api/tasks/${t.id}`, "PATCH", { status: s }))));
+    cell.append(button("delete", () => api(`/api/tasks/${t.id}`, "DELETE", {})));
+    return tr;
+  }));
+}
+
+document.getElementById("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  await api("/api/tasks", "POST", { ...f, priority: Number(f.priority) });
+  e.target.reset();
+  load();
+};
+load();
+</script>
+</body>
+</html>
